@@ -75,25 +75,10 @@
 
 
 
-  <div id="panel">
-    <button class="win" onclick="change(1)">+1 (+)</button>
-    <button onclick="change(-1)">-1 (-)</button>
-    <button onclick="resetAll()">Reset (R)</button>
-    <label>Valeur <input type="number" id="setVal" value="0"></label>
-    <button onclick="setValue()">OK</button>
-    <label>Objectif max <input type="number" id="maxVal" min="0" value="25"></label>
-    <button onclick="setMax()">OK</button>
-    <label>Fond
-      <select id="bgSelect">
-        <option value="">Transparent</option>
-        <option value="chroma">Vert (chroma key)</option>
-        <option value="dark">Sombre</option>
-      </select>
-    </label>
-    <button onclick="togglePanel()">Masquer (H)</button>
-    <div class="hint">Raccourcis : + / ↑ ajoute une win, - / ↓ en retire une (négatif possible), R remet à zéro, H masque ce panneau. Objectif max = 0 : pas de limite.</div>
-  </div>
-
+<div id="panel" hidden style="display:none"><input id="setVal"><input id="maxVal"><input id="bgSelect"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
 <script>
   const KEY = 'compteur-wins-trophee-v1';
   let state = { wins: 0, max: 25, bg: '' };
@@ -144,7 +129,7 @@
       place('fit', box, 835, 1675, 238, 'center');
     }
 
-    document.body.className = state.bg || '';
+    document.body.className = new URLSearchParams(location.search).get("bg") === "chroma" ? "chroma" : "";
     document.getElementById('bgSelect').value = state.bg || '';
     document.getElementById('setVal').value = state.wins;
     document.getElementById('maxVal').value = state.max;
@@ -154,39 +139,8 @@
     }
   }
 
-  function clampMax(v) { return state.max > 0 ? Math.min(v, state.max) : v; }
-  function change(d) { state.wins = clampMax(state.wins + d); save(); render(true); }
-  function setValue() {
-    const v = parseInt(document.getElementById('setVal').value, 10);
-    state.wins = isNaN(v) ? 0 : clampMax(v);
-    save(); render(true);
-  }
-  function setMax() {
-    const v = parseInt(document.getElementById('maxVal').value, 10);
-    state.max = isNaN(v) ? 0 : Math.max(0, v);
-    state.wins = clampMax(state.wins);
-    save(); render(true);
-  }
-  function resetAll() { if (confirm('Remettre le compteur à zéro ?')) { state.wins = 0; save(); render(); } }
-  function togglePanel() { document.getElementById('panel').classList.toggle('hidden'); }
-
-  document.getElementById('bgSelect').addEventListener('change', e => { state.bg = e.target.value; save(); render(); });
-
-  document.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') {
-      if (e.key === 'Enter') { e.target.id === 'maxVal' ? setMax() : setValue(); }
-      return;
-    }
-    const k = e.key.toLowerCase();
-    if (k === '+' || k === '=' || e.key === 'ArrowUp') change(1);
-    else if (k === '-' || e.key === 'ArrowDown') change(-1);
-    else if (k === 'r') resetAll();
-    else if (k === 'h') togglePanel();
-  });
-
-  load(); render();
-  if (document.fonts) document.fonts.ready.then(() => render());
-  if (new URLSearchParams(location.search).get("overlay") === "1") document.getElementById("panel").classList.add("hidden");
-</script>
-</body>
-</html>
+  const error = document.createElement('div'); error.style.cssText='position:fixed;top:0;background:#900;color:white;padding:8px;display:none'; document.body.append(error);
+  function fail(e){error.textContent='Compteur : '+e.message; error.style.display='block';}
+  render();
+  try { firebase.initializeApp(firebaseConfig); firebase.database().ref('counter').on('value', snap => { const data=snap.val(); if (!data) return; const changed=state.wins!==data.wins; state={...state,...data}; render(changed); error.style.display='none'; },fail); } catch(e){fail(e);}
+</script></body></html>
